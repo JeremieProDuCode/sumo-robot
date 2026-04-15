@@ -5,70 +5,124 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Sumo Controller - Louis</title>
     <style>
-        body { font-family: sans-serif; text-align: center; background: #121212; color: white; touch-action: manipulation; }
-        .container { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 300px; margin: 20px auto; }
-        button { 
-            padding: 20px; font-size: 20px; font-weight: bold; border-radius: 10px; border: none; 
-            background: #333; color: white; cursor: pointer; user-select: none;
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; 
+            text-align: center; 
+            background: #121212; 
+            color: white; 
+            touch-action: manipulation; 
+            margin: 0;
+            padding: 20px;
         }
-        button:active { background: #ff4757; }
-        .btn-connect { background: #2ed573; width: 80%; padding: 15px; margin-top: 20px; }
-        .btn-stop { background: #ff4757; grid-column: span 3; }
-        .btn-servo { background: #1e90ff; grid-column: span 1.5; }
-        .status { margin-top: 10px; font-size: 14px; color: #aaa; }
+        h2 { color: #ff4757; margin-bottom: 5px; }
+        .container { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; max-width: 320px; margin: 20px auto; }
+        
+        button { 
+            padding: 25px 10px; 
+            font-size: 24px; 
+            font-weight: bold; 
+            border-radius: 15px; 
+            border: none; 
+            background: #2f3542; 
+            color: white; 
+            cursor: pointer; 
+            user-select: none;
+            transition: transform 0.1s, background 0.2s;
+        }
+        
+        button:active { 
+            background: #ff4757; 
+            transform: scale(0.95);
+        }
+
+        .btn-connect { 
+            background: #2ed573; 
+            width: 100%; 
+            max-width: 320px;
+            padding: 15px; 
+            font-size: 18px;
+            margin-bottom: 10px;
+        }
+
+        .btn-stop { background: #ff4757; grid-column: span 3; padding: 15px; }
+        
+        .servo-container { display: flex; gap: 10px; max-width: 320px; margin: 10px auto; }
+        .btn-servo { background: #1e90ff; flex: 1; padding: 15px; font-size: 16px; }
+        
+        .status { margin-bottom: 20px; font-size: 14px; color: #aaa; }
+        .empty { visibility: hidden; }
     </style>
 </head>
 <body>
 
-    <h2>Sumo Controller</h2>
-    <button class="btn-connect" onclick="connectBLE()">🔗 Connecter le Robot</button>
-    <p class="status" id="status">Déconnecté</p>
+    <h2>SUMO BOT</h2>
+    <p style="margin-top: 0; color: #57606f;">Contrôle Bluetooth ESP32-H2</p>
+    
+    <button class="btn-connect" onclick="connectBLE()">🔗 CONNECTER LE ROBOT</button>
+    <p class="status" id="status">Statut : Déconnecté</p>
 
     <div class="container">
-        <div></div>
-        <button onpointerdown="send('F')" onpointerup="send('S')">▲</button>
-        <div></div>
+        <div class="empty"></div>
+        <button onpointerdown="send('F')" onpointerup="send('S')" oncontextmenu="return false;">▲</button>
+        <div class="empty"></div>
 
-        <button onpointerdown="send('L')" onpointerup="send('S')">◀</button>
-        <button class="btn-stop" onclick="send('S')">STOP</button>
-        <button onpointerdown="send('R')" onpointerup="send('S')">▶</button>
+        <button onpointerdown="send('L')" onpointerup="send('S')" oncontextmenu="return false;">◀</button>
+        <button onpointerdown="send('R')" onpointerup="send('S')" oncontextmenu="false;">▶</button>
+        <button onpointerdown="send('B')" onpointerup="send('S')" oncontextmenu="false;">▼</button>
 
-        <div></div>
-        <button onpointerdown="send('B')" onpointerup="send('S')">▼</button>
-        <div></div>
+        <button class="btn-stop" onclick="send('S')">ARRÊT D'URGENCE (STOP)</button>
     </div>
 
-    <div class="container">
-        <button class="btn-servo" onclick="send('U')">LAME ⬆</button>
-        <button class="btn-servo" onclick="send('D')">LAME ⬇</button>
+    <div class="servo-container">
+        <button class="btn-servo" onclick="send('U')">LAME ⬆ (UP)</button>
+        <button class="btn-servo" onclick="send('D')">LAME ⬇ (DOWN)</button>
     </div>
 
     <script>
+        // UUIDS EXACTS DE TON CODE ARDUINO
         const SERVICE_UUID = "4fafc201-1fb5-459e-8fcc-c5c9c331914b";
-        const CHAR_UUID = "beb5483e-36e1-4688-b7f5-ea07361b26a8";
-        let characteric;
+        const CHARACTERISTIC_UUID = "beb5483e-36e1-4688-b7f5-ea07361b26a8";
+        
+        let charac;
 
         async function connectBLE() {
+            const statusLabel = document.getElementById('status');
             try {
+                statusLabel.innerText = "Recherche en cours...";
+                
                 const device = await navigator.bluetooth.requestDevice({
-                    filters: [{ name: 'Sumo_H2_Louis' }],
+                    // On accepte tous les appareils pour être sûr de trouver le H2
+                    acceptAllDevices: true,
                     optionalServices: [SERVICE_UUID]
                 });
+
+                statusLabel.innerText = "Connexion à " + device.name + "...";
+                
                 const server = await device.gatt.connect();
                 const service = await server.getPrimaryService(SERVICE_UUID);
-                characteric = await service.getCharacteristic(CHAR_UUID);
-                document.getElementById('status').innerText = "Connecté à Sumo_H2_Louis";
-                document.getElementById('status').style.color = "#2ed573";
+                charac = await service.getCharacteristic(CHARACTERISTIC_UUID);
+                
+                statusLabel.innerText = "✅ CONNECTÉ";
+                statusLabel.style.color = "#2ed573";
+                console.log("Connecté au robot !");
             } catch (error) {
-                console.log(error);
-                alert("Erreur de connexion : " + error);
+                console.error(error);
+                statusLabel.innerText = "❌ Erreur : " + error;
+                statusLabel.style.color = "#ff4757";
             }
         }
 
         async function send(command) {
-            if (characteric) {
-                const encoder = new TextEncoder();
-                await characteric.writeValue(encoder.encode(command));
+            if (charac) {
+                try {
+                    const encoder = new TextEncoder();
+                    await charac.writeValue(encoder.encode(command));
+                    console.log("Envoyé : " + command);
+                } catch (e) {
+                    console.log("Erreur d'envoi : " + e);
+                }
+            } else {
+                console.log("Non connecté. Impossible d'envoyer : " + command);
             }
         }
     </script>
