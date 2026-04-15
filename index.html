@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sumo Controller - Louis</title>
+    <style>
+        body { font-family: sans-serif; text-align: center; background: #121212; color: white; touch-action: manipulation; }
+        .container { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 300px; margin: 20px auto; }
+        button { 
+            padding: 20px; font-size: 20px; font-weight: bold; border-radius: 10px; border: none; 
+            background: #333; color: white; cursor: pointer; user-select: none;
+        }
+        button:active { background: #ff4757; }
+        .btn-connect { background: #2ed573; width: 80%; padding: 15px; margin-top: 20px; }
+        .btn-stop { background: #ff4757; grid-column: span 3; }
+        .btn-servo { background: #1e90ff; grid-column: span 1.5; }
+        .status { margin-top: 10px; font-size: 14px; color: #aaa; }
+    </style>
+</head>
+<body>
+
+    <h2>Sumo Controller</h2>
+    <button class="btn-connect" onclick="connectBLE()">🔗 Connecter le Robot</button>
+    <p class="status" id="status">Déconnecté</p>
+
+    <div class="container">
+        <div></div>
+        <button onpointerdown="send('F')" onpointerup="send('S')">▲</button>
+        <div></div>
+
+        <button onpointerdown="send('L')" onpointerup="send('S')">◀</button>
+        <button class="btn-stop" onclick="send('S')">STOP</button>
+        <button onpointerdown="send('R')" onpointerup="send('S')">▶</button>
+
+        <div></div>
+        <button onpointerdown="send('B')" onpointerup="send('S')">▼</button>
+        <div></div>
+    </div>
+
+    <div class="container">
+        <button class="btn-servo" onclick="send('U')">LAME ⬆</button>
+        <button class="btn-servo" onclick="send('D')">LAME ⬇</button>
+    </div>
+
+    <script>
+        const SERVICE_UUID = "4fafc201-1fb5-459e-8fcc-c5c9c331914b";
+        const CHAR_UUID = "beb5483e-36e1-4688-b7f5-ea07361b26a8";
+        let characteric;
+
+        async function connectBLE() {
+            try {
+                const device = await navigator.bluetooth.requestDevice({
+                    filters: [{ name: 'Sumo_H2_Louis' }],
+                    optionalServices: [SERVICE_UUID]
+                });
+                const server = await device.gatt.connect();
+                const service = await server.getPrimaryService(SERVICE_UUID);
+                characteric = await service.getCharacteristic(CHAR_UUID);
+                document.getElementById('status').innerText = "Connecté à Sumo_H2_Louis";
+                document.getElementById('status').style.color = "#2ed573";
+            } catch (error) {
+                console.log(error);
+                alert("Erreur de connexion : " + error);
+            }
+        }
+
+        async function send(command) {
+            if (characteric) {
+                const encoder = new TextEncoder();
+                await characteric.writeValue(encoder.encode(command));
+            }
+        }
+    </script>
+</body>
+</html>
